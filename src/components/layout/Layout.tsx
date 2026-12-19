@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import { Navbar } from './Navbar';
 import { BottomNav } from './BottomNav';
+import { SoundboardListener } from '../extras/SoundboardListener';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useUnreadChat } from '../../hooks/useUnreadChat';
 
@@ -13,6 +14,7 @@ export function Layout() {
 
   return (
     <div className="min-h-[100dvh] righub-ambient flex flex-col justify-between">
+      <SoundboardListener />
       <div>
         <Navbar />
         <main className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col gap-gutter-lg pb-24 md:pb-gutter-xl">

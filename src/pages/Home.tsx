@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Cpu, Dices, Download, Gamepad2, MemoryStick, MessageCircle, Shield, Shuffle, Tag, Trophy, Users } from 'lucide-react';
+import { Cpu, Dices, Download, Gamepad2, MemoryStick, MessageCircle, Shield, Shuffle, Sparkles, Tag, Trophy, Users } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
@@ -14,6 +14,7 @@ import { buildRankedSetups, patenteClasses } from '../utils/ranking';
 import { timeAgo } from '../utils/formatters';
 import { sortearPergunta } from '../data/roletaQuestions';
 import { statusMeta } from '../utils/games';
+import { parseCommandContent } from '../utils/chatCommands';
 import type { ChatMessage, Upgrade } from '../types';
 
 const ACTIVITY_DOT: Record<string, string> = {
@@ -294,6 +295,19 @@ export function Home() {
           </article>
 
           <Link
+            to="/extras"
+            className="glass card-hover rounded-lg p-4 flex items-center gap-3 turbo-rgb"
+          >
+            <span className="w-10 h-10 rounded-md bg-surface-elevated border border-outline flex items-center justify-center text-secondary">
+              <Sparkles size={20} />
+            </span>
+            <div className="flex-1">
+              <p className="font-title text-title-md text-on-surface">Extras & Wrapped</p>
+              <p className="font-body text-body-sm text-on-surface-secondary">Soundboard, campeonatos, bolão e retrospectiva</p>
+            </div>
+          </Link>
+
+          <Link
             to="/ranking"
             className="glass card-hover rounded-lg p-4 flex items-center gap-3 turbo-rgb"
           >
@@ -359,9 +373,21 @@ function groupUpgrades(upgrades: Upgrade[]): Record<string, Upgrade[]> {
 
 /** Prévia curta de uma mensagem do chat para o card da Home. */
 function chatPreview(m: ChatMessage): string {
+  const cmd = parseCommandContent(m.content);
+  if (cmd) {
+    const labels: Record<string, string> = {
+      dado: '🎲 Rolou um dado',
+      moeda: '🪙 Cara ou coroa',
+      sortear: '🎯 Sorteio',
+      spoiler: '🙈 Spoiler',
+      enquete: '🗳️ Enquete',
+      vs: '⚔️ Duelo 1v1',
+    };
+    return labels[cmd.kind] ?? 'Comando';
+  }
   switch (m.type) {
     case 'image':
-      return m.content ? `📷 ${m.content}` : '📷 Foto';
+      return m.content === '[sticker]' ? '🖼️ Figurinha' : m.content ? `📷 ${m.content}` : '📷 Foto';
     case 'audio':
       return '🎤 Mensagem de voz';
     case 'file':

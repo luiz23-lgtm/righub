@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Cpu, Gamepad2, Home, LayoutGrid, Megaphone, MessageCircle, Plus, Radar, Trophy } from 'lucide-react';
+import { Cpu, Gamepad2, Home, LayoutGrid, Megaphone, MessageCircle, Plus, Radar, Sparkles, Trophy } from 'lucide-react';
 import { Brand } from './Brand';
 import { Avatar } from '../ui/Avatar';
 import { BellMenu } from '../ui/BellMenu';
@@ -18,6 +18,7 @@ const NAV = [
   { to: '/mural', label: 'Mural', icon: LayoutGrid },
   { to: '/chat', label: 'Chat', icon: MessageCircle },
   { to: '/avisos', label: 'Avisos', icon: Megaphone },
+  { to: '/extras', label: 'Extras', icon: Sparkles },
 ];
 
 export function Navbar() {

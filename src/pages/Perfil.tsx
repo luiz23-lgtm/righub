@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Flame, Gamepad2, Download, ImagePlus, LogOut, Pencil, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
+import { Flame, Gamepad2, Download, ImagePlus, LayoutGrid, LogOut, Pencil, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -255,10 +255,11 @@ export function Perfil() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
         <StatCard icon={<UserCog size={18} />} label="Meu setup" value={mySetup ? mySetup.title : 'Não lançado'} to={mySetup ? `/setups/${mySetup.id}` : '/setups/new'} cta={mySetup ? 'Ver setup' : 'Lançar meu PC'} />
         <StatCard icon={<Gamepad2 size={18} />} label="Jogos registrados" value={`${myGames.length}`} to="/jogos" cta="Ver Jogos" />
         <StatCard icon={<Sparkles size={18} />} label="Wishlist" value={`${myWishlist.length} peça(s)`} to={mySetup ? `/setups/${mySetup.id}` : '/setups/new'} cta="Ver lista" />
+        <StatCard icon={<LayoutGrid size={18} />} label="Extras da Tropa" value="Wrapped & cia" to="/extras" cta="Abrir Extras" />
       </div>
 
       {isDemo && (

@@ -17,6 +17,7 @@ import {
   Play,
   Reply,
   Send,
+  Sticker as StickerIcon,
   Trash2,
   Video,
   X,
@@ -32,7 +33,12 @@ import { dataService } from '../services/dataService';
 import { getSupabase } from '../lib/supabase';
 import { dayLabel, formatClock, formatDuration, formatFileSize, markChatSeen, sameDay } from '../utils/chat';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { PresenceBar } from '../components/extras/PresenceBar';
+import { StickerPicker } from '../components/extras/StickerPicker';
+import { CommandMessage } from '../components/extras/CommandMessage';
+import { COMMAND_HINTS, parseCommandContent, parseCommandInput, serializeCommand } from '../utils/chatCommands';
 import type { ChatMessage, ChatReaction } from '../types';
+import type { Sticker } from '../types/extras';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
@@ -59,11 +65,33 @@ function pickAudioMime(): string | undefined {
   return candidates.find((t) => MediaRecorder.isTypeSupported(t));
 }
 
+/** Rótulo curto de um comando (usado em respostas, fixadas e prévias). */
+function commandLabel(kind: string): string {
+  switch (kind) {
+    case 'dado':
+      return '🎲 Rolou um dado';
+    case 'moeda':
+      return '🪙 Cara ou coroa';
+    case 'sortear':
+      return '🎯 Sorteio';
+    case 'spoiler':
+      return '🙈 Spoiler';
+    case 'enquete':
+      return '🗳️ Enquete';
+    case 'vs':
+      return '⚔️ Duelo 1v1';
+    default:
+      return 'Comando';
+  }
+}
+
 /** Prévia curta de uma mensagem (usada em respostas e no card da Home). */
 function previewText(m: ChatMessage): string {
+  const cmd = parseCommandContent(m.content);
+  if (cmd) return commandLabel(cmd.kind);
   switch (m.type) {
     case 'image':
-      return m.content ? `📷 ${m.content}` : '📷 Foto';
+      return m.content === '[sticker]' ? '🖼️ Figurinha' : m.content ? `📷 ${m.content}` : '📷 Foto';
     case 'audio':
       return '🎤 Mensagem de voz';
     case 'file':
@@ -114,6 +142,7 @@ export function Chat() {
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [showNewMsg, setShowNewMsg] = useState(false);
   const [typingIds, setTypingIds] = useState<string[]>([]);
+  const [stickerOpen, setStickerOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -164,6 +193,14 @@ export function Chat() {
     if (names.length === 1) return `${names[0]} está digitando…`;
     return `${names[0]} e mais ${names.length - 1} estão digitando…`;
   }, [myId, typingIds, profileById]);
+
+  /** Sugestões de comando exibidas quando o usuário começa a digitar `/`. */
+  const commandSuggestions = useMemo(() => {
+    const value = text.replace(/^\s+/, '');
+    if (!value.startsWith('/') || value.includes(' ')) return [];
+    const head = value.toLowerCase();
+    return COMMAND_HINTS.filter((h) => h.cmd.startsWith(head));
+  }, [text]);
 
   /** Resumo de reações de uma mensagem (emoji, contagem e se o usuário logado reagiu). */
   const reactionSummary = (messageId: string): { emoji: string; count: number; mine: boolean }[] => {
@@ -289,12 +326,14 @@ export function Chat() {
   const handleSendText = async () => {
     const value = text.trim();
     if (!value || !profile || sending) return;
+    const command = parseCommandInput(value);
+    const content = command ? serializeCommand(command) : value;
     setSending(true);
     try {
       await createChatMessage({
         user_id: profile.id,
         type: 'text',
-        content: value,
+        content,
         reply_to_id: replyTo?.id ?? null,
       });
       if (replyTo && replyTo.user_id !== profile.id) {
@@ -326,6 +365,49 @@ export function Chat() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       void handleSendText();
+    }
+  };
+
+  /* --------------------------- Figurinhas --------------------------- */
+
+  const handleSendSticker = async (sticker: Sticker) => {
+    if (!profile || sending) return;
+    setSending(true);
+    try {
+      await createChatMessage({
+        user_id: profile.id,
+        type: 'image',
+        content: '[sticker]',
+        media_url: sticker.image_url,
+        file_name: sticker.name,
+        reply_to_id: replyTo?.id ?? null,
+      });
+      setStickerOpen(false);
+      setReplyTo(null);
+      atBottomRef.current = true;
+      requestAnimationFrame(() => scrollToBottom('smooth'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui enviar a figurinha.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /* ------------------------ Enquete (comando) ------------------------ */
+
+  const handleEnqueteVote = async (option: string) => {
+    if (!profile || sending) return;
+    try {
+      await createChatMessage({
+        user_id: profile.id,
+        type: 'text',
+        content: `votou em “${option}”`,
+        reply_to_id: null,
+      });
+      atBottomRef.current = true;
+      requestAnimationFrame(() => scrollToBottom('smooth'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui registrar o voto.');
     }
   };
 
@@ -566,6 +648,10 @@ export function Chat() {
         </div>
       </header>
 
+      <div className="shrink-0 border-b border-outline bg-surface-card/70 px-3 sm:px-4 py-2">
+        <PresenceBar bare />
+      </div>
+
       {pinnedMessage && (
         <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-outline bg-surface-elevated/70 backdrop-blur-xl">
           <Pin size={14} className="text-primary shrink-0" />
@@ -619,6 +705,8 @@ export function Chat() {
             const parentAuthor = parent ? profileById(parent.user_id) : null;
             const summary = reactionSummary(m.id);
             const isPinned = chatPinned?.message_id === m.id;
+            const cmd = parseCommandContent(m.content);
+            const isSticker = m.type === 'image' && m.content === '[sticker]';
             return (
               <div key={m.id} id={`chat-msg-${m.id}`}>
                 {newDay && (
@@ -642,10 +730,14 @@ export function Chat() {
                       </span>
                     )}
                     <div
-                      className={`relative rounded-lg px-3 py-2 border ${
-                        mine
-                          ? 'bg-primary-container/60 border-primary/30 text-on-surface'
-                          : 'bg-surface-elevated/80 border-outline text-on-surface'
+                      className={`relative ${
+                        isSticker
+                          ? 'bg-transparent'
+                          : `rounded-lg px-3 py-2 border ${
+                              mine
+                                ? 'bg-primary-container/60 border-primary/30 text-on-surface'
+                                : 'bg-surface-elevated/80 border-outline text-on-surface'
+                            }`
                       }`}
                     >
                       {parent && (
@@ -667,12 +759,12 @@ export function Chat() {
                         <button
                           type="button"
                           onClick={() => setLightbox(m.media_url)}
-                          className="block mb-1 rounded-md overflow-hidden border border-outline"
+                          className={isSticker ? 'block' : 'block mb-1 rounded-md overflow-hidden border border-outline'}
                         >
                           <img
                             src={m.media_url}
-                            alt={m.content ?? 'Foto'}
-                            className="max-w-full max-h-72 object-cover"
+                            alt={isSticker ? m.file_name ?? 'Figurinha' : m.content ?? 'Foto'}
+                            className={isSticker ? 'w-28 h-28 object-contain' : 'max-w-full max-h-72 object-cover'}
                             loading="lazy"
                           />
                         </button>
@@ -686,8 +778,13 @@ export function Chat() {
                         <FileCard url={m.media_url} name={m.file_name} size={m.file_size} mime={m.mime_type} />
                       )}
 
-                      {m.content && (
-                        <p className="font-body text-body-md whitespace-pre-wrap break-words">{m.content}</p>
+                      {cmd ? (
+                        <CommandMessage payload={cmd} onEnqueteVote={(opt) => void handleEnqueteVote(opt)} />
+                      ) : (
+                        m.content &&
+                        !isSticker && (
+                          <p className="font-body text-body-md whitespace-pre-wrap break-words">{m.content}</p>
+                        )
                       )}
 
                       <div className="flex items-center justify-end gap-1 mt-0.5">
@@ -848,11 +945,37 @@ export function Chat() {
                 </div>
               )}
 
+              {commandSuggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {commandSuggestions.map((h) => (
+                    <button
+                      key={h.cmd}
+                      type="button"
+                      onClick={() => {
+                        setText(h.example);
+                        requestAnimationFrame(() => {
+                          resizeTextarea();
+                          textareaRef.current?.focus();
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border border-outline bg-surface-elevated font-mono text-mono-sm text-on-surface-secondary hover:text-primary hover:border-primary transition-colors duration-state-change"
+                      title={h.desc}
+                    >
+                      <span className="text-primary">{h.cmd}</span>
+                      <span className="hidden sm:inline">{h.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="relative flex items-end gap-2">
                 <div className="relative shrink-0">
                   <button
                     type="button"
-                    onClick={() => setAttachmentOpen((v) => !v)}
+                    onClick={() => {
+                      setStickerOpen(false);
+                      setAttachmentOpen((v) => !v);
+                    }}
                     className="p-2.5 rounded-full text-on-surface-secondary hover:text-primary"
                     aria-label="Anexar"
                   >
@@ -888,6 +1011,35 @@ export function Chat() {
                           <FileText size={16} className="text-secondary" /> Arquivo
                         </button>
                       </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachmentOpen(false);
+                      setStickerOpen((v) => !v);
+                    }}
+                    className="p-2.5 rounded-full text-on-surface-secondary hover:text-primary"
+                    aria-label="Figurinhas"
+                  >
+                    <StickerIcon size={20} />
+                  </button>
+                  {stickerOpen && (
+                    <>
+                      <button
+                        type="button"
+                        className="fixed inset-0 z-10 cursor-default"
+                        aria-label="Fechar figurinhas"
+                        onClick={() => setStickerOpen(false)}
+                      />
+                      <StickerPicker
+                        onPick={(s) => void handleSendSticker(s)}
+                        onManage={() => navigate('/extras')}
+                        onClose={() => setStickerOpen(false)}
+                      />
                     </>
                   )}
                 </div>
