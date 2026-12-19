@@ -14,6 +14,8 @@ import { Mural } from './pages/Mural';
 import { Jogos } from './pages/Jogos';
 import { Chat } from './pages/Chat';
 import { Avisos } from './pages/Avisos';
+import { Extras } from './pages/Extras';
+import { Wrapped } from './pages/Wrapped';
 import { Perfil } from './pages/Perfil';
 import { Baixar } from './pages/Baixar';
 
@@ -57,6 +59,8 @@ export function App() {
             <Route path="/jogos" element={<Jogos />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/avisos" element={<Avisos />} />
+            <Route path="/extras" element={<Extras />} />
+            <Route path="/wrapped" element={<Wrapped />} />
             <Route path="/perfil" element={<Perfil />} />
           </Route>
         </Route>
