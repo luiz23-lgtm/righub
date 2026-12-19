@@ -6,3 +6,9 @@ dist-ssr
 .env.local
 .DS_Store
 *.log
+.trae-html-share-packages/
+
+# Wrappers de app (Electron/Capacitor) — isolados da raiz
+wrappers/*/node_modules
+wrappers/desktop/dist
+wrappers/android/android

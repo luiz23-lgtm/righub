@@ -1,0 +1,22 @@
+{
+  "name": "righub-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wrapper Android do RigHub (Capacitor). Isolado da raiz: NAO afeta o build da Vercel.",
+  "scripts": {
+    "config": "node scripts/config.mjs",
+    "assets": "capacitor-assets generate --android",
+    "add:android": "cap add android",
+    "patch": "node scripts/patch-android.mjs",
+    "sync": "cap sync android",
+    "build:apk": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.2.0"
+  }
+}

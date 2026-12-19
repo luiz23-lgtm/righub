@@ -1,0 +1,13 @@
+{
+  "appId": "app.righub.tropa",
+  "appName": "RigHub",
+  "webDir": "www",
+  "server": {
+    "url": "https://righub-ded6.vercel.app",
+    "cleartext": false
+  },
+  "android": {
+    "androidScheme": "https",
+    "allowMixedContent": false
+  }
+}

@@ -1,6 +1,6 @@
 import { Download, Share2 } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
-import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useInstallPrompt } from '../contexts/InstallPromptContext';
 
 /** Botão discreto "Instalar app" (PWA). No iOS mostra a dica de Compartilhar. */
 export function InstallAppButton() {

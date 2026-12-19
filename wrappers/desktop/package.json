@@ -1,0 +1,42 @@
+{
+  "name": "righub-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wrapper desktop do RigHub (Electron + electron-builder). Isolado da raiz: NAO afeta o build da Vercel.",
+  "author": "RigHub",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.righub.tropa",
+    "productName": "RigHub",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "config.json",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "RigHub-Windows.exe"
+    }
+  }
+}

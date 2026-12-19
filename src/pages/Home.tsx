@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Cpu, Dices, Gamepad2, MemoryStick, MessageCircle, Shield, Shuffle, Tag, Trophy, Users } from 'lucide-react';
+import { Cpu, Dices, Download, Gamepad2, MemoryStick, MessageCircle, Shield, Shuffle, Tag, Trophy, Users } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
@@ -303,6 +303,19 @@ export function Home() {
             <div className="flex-1">
               <p className="font-title text-title-md text-on-surface">Ranking da Panela</p>
               <p className="font-body text-body-sm text-on-surface-secondary">Quem tá dominando as 4 ligas</p>
+            </div>
+          </Link>
+
+          <Link
+            to="/baixar"
+            className="glass card-hover rounded-lg p-4 flex items-center gap-3 turbo-rgb"
+          >
+            <span className="w-10 h-10 rounded-md bg-surface-elevated border border-outline flex items-center justify-center text-primary">
+              <Download size={20} />
+            </span>
+            <div className="flex-1">
+              <p className="font-title text-title-md text-on-surface">Baixar App</p>
+              <p className="font-body text-body-sm text-on-surface-secondary">Instala no celular e no PC</p>
             </div>
           </Link>
         </aside>

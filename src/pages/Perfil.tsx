@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Flame, Gamepad2, ImagePlus, LogOut, Pencil, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
+import { Flame, Gamepad2, Download, ImagePlus, LogOut, Pencil, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -125,6 +125,10 @@ export function Perfil() {
         actions={
           <>
             <InstallAppButton />
+            <Link to="/baixar" className="btn-secondary">
+              <Download size={16} />
+              <span className="hidden sm:inline">Baixar App</span>
+            </Link>
             <button type="button" onClick={handleSignOut} className="btn-secondary">
               <LogOut size={16} />
               <span className="hidden sm:inline">Sair</span>
