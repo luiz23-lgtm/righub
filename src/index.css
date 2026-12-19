@@ -1,0 +1,165 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+    min-height: 100dvh;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #09090b;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #27272a;
+    border-radius: 9999px;
+    border: 2px solid #09090b;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3f3f46;
+  }
+}
+
+@layer components {
+  .righub-ambient {
+    background-color: #09090b;
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(34, 211, 238, 0.06) 0%, transparent 38%),
+      radial-gradient(circle at 92% 10%, rgba(139, 92, 246, 0.06) 0%, transparent 38%);
+  }
+
+  .glass {
+    @apply bg-surface-card/80 backdrop-blur-xl border border-outline;
+  }
+
+  .card-hover {
+    @apply transition-colors duration-state-change hover:border-outline-strong hover:bg-surface-elevated/70;
+  }
+
+  .pill {
+    @apply inline-flex items-center justify-center px-3.5 py-1.5 rounded-full font-label text-label-md border transition-colors duration-state-change;
+  }
+
+  .pill-active {
+    @apply bg-primary-container text-on-primary-container border-primary/40;
+  }
+
+  .pill-idle {
+    @apply bg-surface-card border-outline text-on-surface-secondary hover:text-on-surface hover:border-outline-strong;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md font-label transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-on-primary hover:bg-primary/90 px-4 py-2 text-label-md;
+  }
+
+  .btn-secondary {
+    @apply btn bg-surface-elevated text-on-surface-elevated border border-outline-strong hover:bg-surface-card px-4 py-2 text-label-md;
+  }
+
+  .btn-violet {
+    @apply btn bg-secondary text-on-secondary hover:bg-secondary/90 px-4 py-2 text-label-md;
+  }
+
+  .btn-ghost {
+    @apply btn text-on-surface-secondary hover:text-on-surface hover:bg-surface-elevated px-3 py-2 text-label-md;
+  }
+
+  .input {
+    @apply w-full rounded-md bg-surface-elevated border border-outline text-on-surface placeholder-on-surface-muted px-3.5 py-2.5 font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change;
+  }
+
+  .label-text {
+    @apply font-label text-label-md text-on-surface-secondary;
+  }
+
+  .section-title {
+    @apply font-headline text-headline-md text-on-surface;
+  }
+}
+
+/* ===== Turbo RGB easter egg ===== */
+.turbo-active .turbo-rgb {
+  position: relative;
+  border-color: transparent !important;
+}
+.turbo-active .turbo-rgb::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, #22d3ee, #8b5cf6, #10b981, #f43f5e, #22d3ee);
+  background-size: 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: turbo-flow 4s linear infinite;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.turbo-active header.sticky {
+  border-bottom-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 1px 20px -4px rgba(139, 92, 246, 0.25);
+}
+
+@keyframes turbo-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 300% 50%;
+  }
+}
+
+.podium-first-glow {
+  box-shadow: 0 0 32px -12px rgba(245, 158, 11, 0.4);
+}
+
+.roleta-glow {
+  box-shadow: 0 0 28px -8px rgba(139, 92, 246, 0.35);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, #18181b 25%, #232327 37%, #18181b 63%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}

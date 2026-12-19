@@ -1,0 +1,98 @@
+[
+  {
+    "id": "n-rtx5060",
+    "title": "RTX 5060 aparece em listagem preliminar com 8 GB GDDR7 e TDP de 145W",
+    "url": "https://www.techpowerup.com/",
+    "source": "TechPowerUp",
+    "tag": "#GPU",
+    "publishedAt": "2026-12-17T14:00:00.000Z"
+  },
+  {
+    "id": "n-ryzen9600",
+    "title": "Nova geração de CPUs intermediárias promete salto de IPC sem trocar de plataforma",
+    "url": "https://www.tomshardware.com/",
+    "source": "Tom's Hardware",
+    "tag": "#CPU",
+    "publishedAt": "2026-12-17T10:30:00.000Z"
+  },
+  {
+    "id": "n-ia-local",
+    "title": "Modelos de IA rodando local no PC ganham versão otimizada para GPUs de 8 GB",
+    "url": "https://www.theverge.com/",
+    "source": "The Verge",
+    "tag": "#IA",
+    "publishedAt": "2026-12-17T08:15:00.000Z"
+  },
+  {
+    "id": "n-startup-nuvem",
+    "title": "Startup brasileira oferece PC na nuvem por enquanto o custo de um lanche",
+    "url": "https://tecnoblog.net/",
+    "source": "Tecnoblog",
+    "tag": "#Startups",
+    "publishedAt": "2026-12-16T19:45:00.000Z"
+  },
+  {
+    "id": "n-ssd-gen5",
+    "title": "SSDs Gen5 mais baratos chegam ao varejo e prometem 14.000 MB/s",
+    "url": "https://www.tomshardware.com/",
+    "source": "Tom's Hardware",
+    "tag": "#Lançamentos",
+    "publishedAt": "2026-12-16T13:20:00.000Z"
+  },
+  {
+    "id": "n-bigtech-chip",
+    "title": "Big Tech anuncia chip próprio para acelerar jogos em nuvem e IA generativa",
+    "url": "https://www.theverge.com/",
+    "source": "The Verge",
+    "tag": "#BigTech",
+    "publishedAt": "2026-12-16T09:05:00.000Z"
+  },
+  {
+    "id": "n-gpu-chinesa",
+    "title": "GPU alternativa de fabricante chinês aparece em teste e mira o mercado de entrada",
+    "url": "https://adrenaline.com.br/",
+    "source": "Adrenaline",
+    "tag": "#GPU",
+    "publishedAt": "2026-12-15T21:10:00.000Z"
+  },
+  {
+    "id": "n-monitor-oled",
+    "title": "Monitores OLED de 27 polegadas 240 Hz entram em faixa de preço mais acessível",
+    "url": "https://tecnoblog.net/",
+    "source": "Tecnoblog",
+    "tag": "#Lançamentos",
+    "publishedAt": "2026-12-15T16:40:00.000Z"
+  },
+  {
+    "id": "n-ia-dev",
+    "title": "Assistentes de código com IA agora rodam direto na IDE e sem enviar dados para a nuvem",
+    "url": "https://techcrunch.com/",
+    "source": "TechCrunch",
+    "tag": "#IA",
+    "publishedAt": "2026-12-15T11:00:00.000Z"
+  },
+  {
+    "id": "n-ddr5-preco",
+    "title": "Preços de DDR5 oscilam e memórias ficam mais atrativas para upgrades de fim de ano",
+    "url": "https://adrenaline.com.br/",
+    "source": "Adrenaline",
+    "tag": "#CPU",
+    "publishedAt": "2026-12-14T18:30:00.000Z"
+  },
+  {
+    "id": "n-startup-ia",
+    "title": "Startup de hardware anuncia gabinete modular que reduz ruído e melhora airflow",
+    "url": "https://techcrunch.com/",
+    "source": "TechCrunch",
+    "tag": "#Startups",
+    "publishedAt": "2026-12-14T12:25:00.000Z"
+  },
+  {
+    "id": "n-bigtech-cloud",
+    "title": "Big Tech reduz preço de instâncias com GPU dedicada para desenvolvedores indie",
+    "url": "https://www.theverge.com/",
+    "source": "The Verge",
+    "tag": "#BigTech",
+    "publishedAt": "2026-12-14T08:00:00.000Z"
+  }
+]
