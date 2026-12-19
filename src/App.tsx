@@ -12,6 +12,7 @@ import { RadarPage } from './pages/Radar';
 import { Mural } from './pages/Mural';
 import { Jogos } from './pages/Jogos';
 import { Chat } from './pages/Chat';
+import { Avisos } from './pages/Avisos';
 import { Perfil } from './pages/Perfil';
 
 /** Bloqueia o app até o usuário entrar ou escolher o modo visitante. */
@@ -51,6 +52,7 @@ export function App() {
           <Route path="/mural" element={<Mural />} />
           <Route path="/jogos" element={<Jogos />} />
           <Route path="/chat" element={<Chat />} />
+          <Route path="/avisos" element={<Avisos />} />
           <Route path="/perfil" element={<Perfil />} />
         </Route>
       </Route>

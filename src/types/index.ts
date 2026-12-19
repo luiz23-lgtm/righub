@@ -20,12 +20,23 @@ export type Patente = 'Bronze' | 'Prata' | 'Ouro' | 'Platina' | 'NASA';
 /** Status rápido exibido no card do setup. */
 export type SetupStatus = string;
 
+/** IDs de jogo/plataforma do membro (todos opcionais). */
+export interface GameIds {
+  steam?: string | null;
+  epic?: string | null;
+  discord?: string | null;
+  riot?: string | null;
+  psn?: string | null;
+}
+
 export interface Profile {
   id: string;
   nick: string;
   avatar_url: string | null;
   status_tag: string | null;
   archetype: ArchetypeId | null;
+  /** IDs de jogos pra galera adicionar (jsonb nullable). */
+  game_ids: GameIds | null;
   is_admin: boolean;
   created_at: string;
 }
@@ -286,6 +297,106 @@ export interface ChatMessageInput {
   mime_type?: string | null;
   audio_duration?: number | null;
   reply_to_id?: string | null;
+}
+
+/* ============================ AVISOS ============================ */
+
+export type NoticeCategory = 'ausencia' | 'online' | 'pc' | 'geral' | 'urgente';
+
+export interface Notice {
+  id: string;
+  user_id: string;
+  category: NoticeCategory;
+  content: string;
+  /** Fim da validade (nullable = sem validade). */
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface NoticeInput {
+  user_id: string;
+  category: NoticeCategory;
+  content: string;
+  expires_at: string | null;
+}
+
+export interface NoticeAck {
+  id: string;
+  notice_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+/* ======================= CHAT: reações e fixada ======================= */
+
+export interface ChatReaction {
+  id: string;
+  message_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
+}
+
+/** Mensagem fixada (linha única, `id = 1`). */
+export interface ChatPinned {
+  id: number;
+  message_id: string | null;
+  pinned_by: string | null;
+  pinned_at: string | null;
+}
+
+/* ======================= BORA CALL? (check-in) ======================= */
+
+export interface CallSession {
+  id: string;
+  user_id: string;
+  game_title: string;
+  scheduled_for: string | null;
+  note: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export type CallRsvpStatus = 'in' | 'late' | 'out';
+
+export interface CallRsvp {
+  id: string;
+  session_id: string;
+  user_id: string;
+  status: CallRsvpStatus;
+  created_at: string;
+}
+
+/* ======================= COMENTÁRIOS EM SETUPS ======================= */
+
+export interface SetupComment {
+  id: string;
+  setup_id: string;
+  upgrade_id: string | null;
+  user_id: string;
+  content: string;
+  created_at: string;
+}
+
+/* ======================= NOTIFICAÇÕES (sininho) ======================= */
+
+export interface AppNotification {
+  id: string;
+  recipient_id: string;
+  actor_id: string;
+  type: string;
+  title: string;
+  link: string;
+  read: boolean;
+  created_at: string;
+}
+
+export interface NotificationInput {
+  recipient_id: string;
+  actor_id: string;
+  type: string;
+  title: string;
+  link: string;
 }
 
 /* ============================ UI ============================ */

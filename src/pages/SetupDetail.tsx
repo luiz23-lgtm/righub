@@ -9,6 +9,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Send,
   Trash2,
   Thermometer,
   Trophy,
@@ -17,15 +18,19 @@ import {
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useAuthGuard } from '../hooks/useAuthGuard';
 import { Avatar } from '../components/ui/Avatar';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
+import { GameIdChips } from '../components/GameIds';
+import { PatenteBadge } from '../components/Xp';
 import { computeBadges } from '../utils/badges';
 import { estimateGameTier, nasaVsXuxa, THERMOMETER_GAMES, vereditoSincerao } from '../utils/sincerao';
 import { computePowerScore, patenteClasses } from '../utils/ranking';
+import { xpForUser } from '../utils/xp';
 import { ARCHETYPE_EMOJI, ARCHETYPE_LABELS } from '../data/quizQuestions';
-import { formatBRL, formatDate, formatNumber, parsePrice, safeText } from '../utils/formatters';
+import { formatBRL, formatDate, formatNumber, parsePrice, safeText, timeAgo } from '../utils/formatters';
 import type { Setup } from '../types';
 
 const TIER_LABELS = ['Liso 144+', '60 FPS sofrido', 'Modo Batata', 'Vai de Vasco'];
@@ -51,21 +56,31 @@ export function SetupDetail() {
     upgradesFor,
     wishlist,
     loading,
+    setups,
+    upgrades,
+    games,
+    priceLogs,
+    posts,
+    setupComments,
     createUpgrade,
     createWishlistItem,
     deleteWishlistItem,
     deleteSetup,
     updateSetup,
+    createSetupComment,
+    deleteSetupComment,
+    createNotification,
   } = useData();
   const { profile } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const guard = useAuthGuard();
   const cardRef = useRef<HTMLDivElement>(null);
 
   const setup = setupById(id);
   const owner = setup ? profileById(setup.user_id) : null;
   const isMine = Boolean(setup && profile && setup.user_id === profile.id);
-  const upgrades = setup ? upgradesFor(setup.id) : [];
+  const setupUpgrades = setup ? upgradesFor(setup.id) : [];
   const myWishlist = setup ? wishlist.filter((w) => w.setup_id === setup.id) : [];
 
   const [nasaResult, setNasaResult] = useState<{ nasaPercent: number; xuxaCount: number } | null>(null);
@@ -73,8 +88,17 @@ export function SetupDetail() {
   const [wishOpen, setWishOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [commentUpgrade, setCommentUpgrade] = useState('');
 
   const score = useMemo(() => (setup ? computePowerScore(setup) : 0), [setup]);
+  const ownerXp = useMemo(
+    () =>
+      owner
+        ? xpForUser(owner.id, { setups, upgrades, games, priceLogs, posts, comments: setupComments })
+        : null,
+    [owner, setups, upgrades, games, priceLogs, posts, setupComments],
+  );
 
   if (loading) {
     return (
@@ -99,7 +123,7 @@ export function SetupDetail() {
     );
   }
 
-  const badges = computeBadges(setup, { upgradeCount: upgrades.length });
+  const badges = computeBadges(setup, { upgradeCount: setupUpgrades.length });
   const patente = score >= 900 ? 'NASA' : score >= 700 ? 'Platina' : score >= 500 ? 'Ouro' : score >= 300 ? 'Prata' : 'Bronze';
   const verdict = vereditoSincerao(setup);
 
@@ -139,6 +163,48 @@ export function SetupDetail() {
       toast.error('Não consegui gerar o card agora.');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleComment = async () => {
+    if (!guard('Entra pra comentar no setup.')) return;
+    if (!profile) return;
+    const content = commentText.trim();
+    if (!content) return;
+    try {
+      await createSetupComment({
+        setup_id: setup.id,
+        upgrade_id: commentUpgrade || null,
+        user_id: profile.id,
+        content,
+      });
+      setCommentText('');
+      setCommentUpgrade('');
+      toast.success('Comentário enviado!');
+      if (owner && owner.id !== profile.id) {
+        try {
+          await createNotification({
+            recipient_id: owner.id,
+            actor_id: profile.id,
+            type: 'comment',
+            title: `${profile.nick} comentou no teu setup`,
+            link: `/setups/${setup.id}`,
+          });
+        } catch {
+          // Notificação é bônus; se falhar, o comentário já foi salvo.
+        }
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui comentar.');
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      await deleteSetupComment(commentId);
+      toast.success('Comentário apagado.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui apagar o comentário.');
     }
   };
 
@@ -207,6 +273,7 @@ export function SetupDetail() {
                 {owner?.status_tag && <p className="font-body text-body-sm text-on-surface-secondary">{owner.status_tag}</p>}
               </div>
               <span className={`px-3 py-1 rounded-full font-label text-label-md ${patenteClasses(patente)}`}>{patente}</span>
+              {ownerXp && <PatenteBadge result={ownerXp} />}
             </div>
 
             {owner?.archetype && (
@@ -224,6 +291,8 @@ export function SetupDetail() {
                 ))}
               </div>
             )}
+
+            {owner && <GameIdChips ids={owner.game_ids} />}
           </div>
         </div>
 
@@ -353,11 +422,11 @@ export function SetupDetail() {
             </button>
           )}
         </div>
-        {upgrades.length === 0 ? (
+        {setupUpgrades.length === 0 ? (
           <p className="font-body text-body-sm text-on-surface-secondary">Nenhum upgrade registrado ainda. Tá tudo stock por aqui.</p>
         ) : (
           <ol className="relative pl-6 flex flex-col gap-gutter-md before:content-[''] before:absolute before:left-2 before:top-1 before:bottom-1 before:w-px before:bg-outline">
-            {upgrades.map((u) => (
+            {setupUpgrades.map((u) => (
               <li key={u.id} className="relative flex flex-col gap-1.5">
                 <span className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-surface-card" />
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -419,6 +488,84 @@ export function SetupDetail() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      <section className="glass rounded-lg p-5 flex flex-col gap-gutter-md turbo-rgb">
+        <h3 className="section-title">Comentários</h3>
+
+        {setupComments.filter((c) => c.setup_id === setup.id).length === 0 ? (
+          <p className="font-body text-body-sm text-on-surface-secondary">Ninguém comentou ainda. Manda a tua.</p>
+        ) : (
+          <ul className="flex flex-col gap-gutter-md">
+            {setupComments
+              .filter((c) => c.setup_id === setup.id)
+              .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+              .map((c) => {
+                const author = profileById(c.user_id);
+                const upgradePart = c.upgrade_id ? upgrades.find((u) => u.id === c.upgrade_id)?.new_part : null;
+                return (
+                  <li key={c.id} className="flex items-start gap-3">
+                    <Avatar nick={author?.nick} url={author?.avatar_url} size={32} />
+                    <div className="flex-1 min-w-0 flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-label text-label-md text-on-surface">{author?.nick ?? 'Membro'}</span>
+                        <span className="font-mono text-mono-sm text-on-surface-muted">{timeAgo(c.created_at)}</span>
+                        {c.user_id === profile?.id && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteComment(c.id)}
+                            className="ml-auto btn-ghost !p-1 !text-danger"
+                            aria-label="Apagar comentário"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <p className="font-body text-body-md text-on-surface text-pretty">{c.content}</p>
+                      {upgradePart && (
+                        <span className="self-start px-2 py-0.5 rounded-full bg-surface-elevated border border-outline text-on-surface-muted font-label text-label-sm">
+                          Em: {upgradePart}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+
+        {profile ? (
+          <div className="flex flex-col gap-2 border-t border-outline pt-4">
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              className="input"
+              rows={2}
+              placeholder="Escreve um comentário pro dono..."
+            />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <select value={commentUpgrade} onChange={(e) => setCommentUpgrade(e.target.value)} className="input w-44 sm:w-56">
+                <option value="">Sem peça específica</option>
+                {setupUpgrades.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.new_part}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={() => void handleComment()} disabled={!commentText.trim()} className="btn-primary justify-center sm:ml-auto">
+                <Send size={16} />
+                Comentar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-outline pt-4">
+            <p className="font-body text-body-sm text-on-surface-secondary">Entra pra comentar no setup do parceiro.</p>
+            <button type="button" onClick={() => navigate('/login')} className="btn-secondary justify-center">
+              Entrar pra comentar
+            </button>
           </div>
         )}
       </section>

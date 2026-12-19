@@ -106,16 +106,19 @@ export function parsePrice(value: unknown): number | null {
   return n;
 }
 
-/** Slug seguro a partir do nick para o e-mail interno do Supabase Auth. */
-export function nickToEmail(nick: string): string {
-  const slug = nick
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-  return `${slug || 'membro'}@righub.local`;
+/** Contagem regressiva curta até uma data (ex: "expira em 5h"). */
+export function formatCountdown(date: string | null | undefined, now = new Date()): string {
+  if (!date) return '';
+  const target = new Date(date);
+  if (Number.isNaN(target.getTime())) return '';
+  const diff = target.getTime() - now.getTime();
+  if (diff <= 0) return 'expirado';
+  const min = Math.floor(diff / 60000);
+  if (min < 60) return `expira em ${Math.max(1, min)} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `expira em ${h}h`;
+  const d = Math.floor(h / 24);
+  return `expira em ${d} ${d === 1 ? 'dia' : 'dias'}`;
 }
 
 /** Trim + colapso de espaços. */

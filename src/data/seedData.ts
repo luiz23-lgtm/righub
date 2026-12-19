@@ -1,15 +1,23 @@
 import type {
   Activity,
+  AppNotification,
   BoardInteraction,
   BoardPost,
+  CallRsvp,
+  CallSession,
   ChatMessage,
+  ChatPinned,
+  ChatReaction,
   Game,
   GameInterest,
   MonthlyVote,
+  Notice,
+  NoticeAck,
   PriceLog,
   Profile,
   Reaction,
   Setup,
+  SetupComment,
   Upgrade,
   WishlistItem,
 } from '../types';
@@ -29,6 +37,14 @@ export interface DemoDB {
   games: Game[];
   gameInterests: GameInterest[];
   chatMessages: ChatMessage[];
+  notices: Notice[];
+  noticeAcks: NoticeAck[];
+  chatReactions: ChatReaction[];
+  chatPinned: ChatPinned[];
+  callSessions: CallSession[];
+  callRsvps: CallRsvp[];
+  setupComments: SetupComment[];
+  notifications: AppNotification[];
 }
 
 const now = Date.now();
@@ -48,6 +64,7 @@ export function buildSeedData(): DemoDB {
       avatar_url: null,
       status_tag: '💸 Juntando pra GPU',
       archetype: 'sniper',
+      game_ids: { steam: 'tonik_strak', discord: 'tonik#5512', riot: 'TonikStrak#BR1' },
       is_admin: true,
       created_at: iso(120 * day),
     },
@@ -57,6 +74,7 @@ export function buildSeedData(): DemoDB {
       avatar_url: null,
       status_tag: '🟢 On pro play',
       archetype: 'sommelier',
+      game_ids: { steam: 'lucas_gtarp', epic: 'lucass', discord: 'lucas#0001' },
       is_admin: false,
       created_at: iso(110 * day),
     },
@@ -66,6 +84,7 @@ export function buildSeedData(): DemoDB {
       avatar_url: null,
       status_tag: '🟢 On pro play',
       archetype: 'cable',
+      game_ids: null,
       is_admin: false,
       created_at: iso(95 * day),
     },
@@ -75,6 +94,7 @@ export function buildSeedData(): DemoDB {
       avatar_url: null,
       status_tag: '🔧 Desmontando pra limpar',
       archetype: 'gambiarra',
+      game_ids: { psn: 'rafa_gambiarra' },
       is_admin: false,
       created_at: iso(80 * day),
     },
@@ -565,6 +585,98 @@ export function buildSeedData(): DemoDB {
     },
   ];
 
+  const notices: Notice[] = [
+    {
+      id: 'n-1',
+      user_id: 'u-pedro',
+      category: 'ausencia',
+      content: 'Rapaziada, Pedro aqui: vou sair hoje e só volto amanhã de tarde. Não contem comigo pra ranked.',
+      expires_at: iso(-20 * hour),
+      created_at: iso(4 * hour),
+    },
+    {
+      id: 'n-2',
+      user_id: 'u-rafa',
+      category: 'pc',
+      content: 'PC na assistência até sexta pra trocar a fonte. Jogo só no celular por enquanto. 🔧',
+      expires_at: iso(-5 * day),
+      created_at: iso(1 * day),
+    },
+  ];
+
+  const noticeAcks: NoticeAck[] = [
+    { id: 'na-1', notice_id: 'n-1', user_id: 'u-tonik', created_at: iso(3 * hour) },
+    { id: 'na-2', notice_id: 'n-1', user_id: 'u-lucas', created_at: iso(2 * hour) },
+    { id: 'na-3', notice_id: 'n-2', user_id: 'u-lucas', created_at: iso(20 * hour) },
+  ];
+
+  const chatReactions: ChatReaction[] = [
+    { id: 'cr-1', message_id: 'c-1', user_id: 'u-tonik', emoji: '🔥', created_at: iso(2 * hour) },
+    { id: 'cr-2', message_id: 'c-1', user_id: 'u-rafa', emoji: '👍', created_at: iso(110 * min) },
+    { id: 'cr-3', message_id: 'c-3', user_id: 'u-lucas', emoji: '😂', created_at: iso(80 * min) },
+  ];
+
+  const chatPinned: ChatPinned[] = [];
+
+  const callSessions: CallSession[] = [
+    {
+      id: 'call-1',
+      user_id: 'u-lucas',
+      game_title: 'Valorant',
+      scheduled_for: '20h30',
+      note: 'Ranked em trio',
+      is_active: true,
+      created_at: iso(50 * min),
+    },
+  ];
+
+  const callRsvps: CallRsvp[] = [
+    { id: 'crs-1', session_id: 'call-1', user_id: 'u-tonik', status: 'in', created_at: iso(40 * min) },
+    { id: 'crs-2', session_id: 'call-1', user_id: 'u-pedro', status: 'late', created_at: iso(30 * min) },
+  ];
+
+  const setupComments: SetupComment[] = [
+    {
+      id: 'sc-1',
+      setup_id: 's-tonik',
+      upgrade_id: 'up-1',
+      user_id: 'u-lucas',
+      content: 'Esse monitor 180 Hz foi a melhor compra do ano, sem exagero.',
+      created_at: iso(10 * day),
+    },
+    {
+      id: 'sc-2',
+      setup_id: 's-tonik',
+      upgrade_id: null,
+      user_id: 'u-rafa',
+      content: 'Dual channel salvou esse vídeo integrado. Respect.',
+      created_at: iso(30 * day),
+    },
+  ];
+
+  const notifications: AppNotification[] = [
+    {
+      id: 'ntf-1',
+      recipient_id: 'u-tonik',
+      actor_id: 'u-lucas',
+      type: 'chat_reply',
+      title: 'Lucas respondeu tua mensagem no Chat',
+      link: '/chat',
+      read: false,
+      created_at: iso(2 * hour),
+    },
+    {
+      id: 'ntf-2',
+      recipient_id: 'u-tonik',
+      actor_id: 'u-rafa',
+      type: 'setup_comment',
+      title: 'Rafa comentou no teu setup',
+      link: '/setups/s-tonik',
+      read: false,
+      created_at: iso(30 * day),
+    },
+  ];
+
   return {
     profiles,
     setups,
@@ -579,5 +691,13 @@ export function buildSeedData(): DemoDB {
     games,
     gameInterests,
     chatMessages,
+    notices,
+    noticeAcks,
+    chatReactions,
+    chatPinned,
+    callSessions,
+    callRsvps,
+    setupComments,
+    notifications,
   };
 }

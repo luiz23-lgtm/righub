@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Gamepad2, LayoutGrid, Monitor, Tag } from 'lucide-react';
+import { Gamepad2, LayoutGrid, Megaphone, Monitor, Tag } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { useAuthGuard } from '../hooks/useAuthGuard';
 
@@ -49,6 +49,13 @@ export function RegisterModal({ open, onClose }: RegisterModalProps) {
       desc: 'Marca o que tu quer jogar, está jogando ou já zerou.',
       accent: 'text-warning',
       onClick: () => go('/jogos?new=1'),
+    },
+    {
+      icon: Megaphone,
+      title: 'Publicar aviso',
+      desc: 'Recado rápido pra panela: vou sumir, voltei, PC parado ou importante.',
+      accent: 'text-danger',
+      onClick: () => go('/avisos?new=1'),
     },
   ];
 

@@ -11,6 +11,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Avatar } from '../components/ui/Avatar';
 import { Stars } from '../components/ui/Stars';
 import { CardSkeletonGrid } from '../components/ui/Skeleton';
+import { CallCard } from '../components/CallCard';
 import {
   GAME_FILTERS,
   GAME_GENRES,
@@ -173,6 +174,8 @@ export function Jogos() {
           </>
         }
       />
+
+      <CallCard />
 
       {loading ? (
         <CardSkeletonGrid count={4} />

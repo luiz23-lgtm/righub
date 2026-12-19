@@ -1,36 +1,60 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, KeyRound } from 'lucide-react';
+import { ArrowRight, Eye, KeyRound, LogIn, Sparkles } from 'lucide-react';
 import { Brand } from '../components/layout/Brand';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { CLUB_PASSWORD } from '../config/app';
+import { CLUB_CODE, CLUB_PASSWORD } from '../config/app';
+
+type Tab = 'signin' | 'signup';
 
 export function Login() {
-  const { signIn, enterVisitor, profile, visiting } = useAuth();
+  const { signIn, signUp, enterVisitor, profile, visiting, isDemo } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const { turbo, toggleTurbo } = useTheme();
 
-  const [nick, setNick] = useState('');
-  const [password, setPassword] = useState('');
-  const [useClub, setUseClub] = useState(true);
+  const [tab, setTab] = useState<Tab>('signin');
   const [busy, setBusy] = useState(false);
+
+  // Entrar
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  // Criar conta
+  const [nick, setNick] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [clubCode, setClubCode] = useState('');
 
   if (profile || visiting) {
     return <Navigate to="/" replace />;
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const p = await signIn(nick, password, useClub);
+      const p = await signIn(email, password);
       toast.success(`Bem-vindo de volta, ${p.nick}!`);
       navigate('/', { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não consegui entrar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const p = await signUp(nick, newEmail, newPassword, clubCode);
+      toast.success(`Conta criada, ${p.nick}! Bem-vindo à panela.`);
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui criar a conta.');
     } finally {
       setBusy(false);
     }
@@ -49,68 +73,147 @@ export function Login() {
           <header className="flex flex-col items-center text-center gap-gutter-sm">
             <Brand />
             <div className="flex flex-col gap-1">
-              <h1 className="font-headline text-headline-lg text-on-surface">Entrar na panela</h1>
+              <h1 className="font-headline text-headline-lg text-on-surface">
+                {tab === 'signin' ? 'Entrar na panela' : 'Criar minha conta'}
+              </h1>
               <p className="font-body text-body-md text-on-surface-secondary text-pretty">
-                Clube fechado de PC, ranking e resenha. Só nick e senha, sem e-mail.
+                Clube fechado de PC, ranking e resenha. Entra com teu e-mail e uma senha só tua.
               </p>
             </div>
           </header>
 
-          <form className="flex flex-col gap-gutter-md" onSubmit={handleSubmit}>
-            <label className="flex flex-col gap-1.5">
-              <span className="label-text">Seu Nome / Nick</span>
-              <input
-                type="text"
-                value={nick}
-                onChange={(e) => setNick(e.target.value)}
-                placeholder="Ex: Tonik Strak"
-                autoComplete="username"
-                className="input"
-              />
-            </label>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-surface-elevated border border-outline">
+            <button
+              type="button"
+              onClick={() => setTab('signin')}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                tab === 'signin' ? 'bg-primary-container/50 text-on-surface border border-primary/40' : 'text-on-surface-secondary hover:text-on-surface'
+              }`}
+            >
+              <LogIn size={15} />
+              Entrar
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('signup')}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                tab === 'signup' ? 'bg-primary-container/50 text-on-surface border border-primary/40' : 'text-on-surface-secondary hover:text-on-surface'
+              }`}
+            >
+              <Sparkles size={15} />
+              Criar conta
+            </button>
+          </div>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="label-text">Senha</span>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                className="input"
-              />
-            </label>
+          {tab === 'signin' ? (
+            <form className="flex flex-col gap-gutter-md" onSubmit={handleSignIn}>
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">E-mail</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@gmail.com"
+                  autoComplete="email"
+                  className="input"
+                />
+              </label>
 
-            <label className="flex items-start gap-2.5 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={useClub}
-                onChange={(e) => setUseClub(e.target.checked)}
-                className="mt-0.5 rounded-sm bg-surface-elevated border-outline-strong text-primary focus:ring-primary focus:ring-offset-0"
-              />
-              <span className="font-body text-body-sm text-on-surface-secondary leading-snug">
-                Entrar com senha da panela (primeiro acesso cria meu perfil automaticamente)
-              </span>
-            </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">Senha</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  className="input"
+                />
+              </label>
 
-            <div className="rounded-md bg-surface-elevated border border-outline px-3.5 py-2.5 flex items-start gap-2">
-              <KeyRound size={15} className="text-primary mt-0.5 shrink-0" />
-              <span className="font-mono text-mono-sm text-on-surface-secondary">
-                Senha da panela: <span className="text-on-surface">{CLUB_PASSWORD}</span>
-              </span>
-            </div>
+              {isDemo && (
+                <div className="rounded-md bg-surface-elevated border border-outline px-3.5 py-2.5 flex items-start gap-2">
+                  <KeyRound size={15} className="text-primary mt-0.5 shrink-0" />
+                  <span className="font-mono text-mono-sm text-on-surface-secondary">
+                    Modo Demo: usa a senha da panela <span className="text-on-surface">{CLUB_PASSWORD}</span> (qualquer e-mail serve).
+                  </span>
+                </div>
+              )}
 
-            <div className="flex flex-col gap-gutter-sm pt-2">
-              <button type="submit" disabled={busy} className="w-full btn-primary !py-2.5 !text-label-lg">
-                {busy ? 'Entrando...' : 'Entrar'}
-                {!busy && <ArrowRight size={18} />}
-              </button>
-              <button type="button" onClick={handleVisitor} className="w-full btn-ghost justify-center">
-                <Eye size={16} />
-                Só dar uma olhada (modo visitante)
-              </button>
-            </div>
-          </form>
+              <div className="flex flex-col gap-gutter-sm pt-2">
+                <button type="submit" disabled={busy} className="w-full btn-primary !py-2.5 !text-label-lg">
+                  {busy ? 'Entrando...' : 'Entrar'}
+                  {!busy && <ArrowRight size={18} />}
+                </button>
+                <button type="button" onClick={handleVisitor} className="w-full btn-ghost justify-center">
+                  <Eye size={16} />
+                  Só dar uma olhada (modo visitante)
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form className="flex flex-col gap-gutter-md" onSubmit={handleSignUp}>
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">Nick (nome exibido)</span>
+                <input
+                  type="text"
+                  value={nick}
+                  onChange={(e) => setNick(e.target.value)}
+                  placeholder="Ex: Tonik Strak"
+                  autoComplete="nickname"
+                  className="input"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">E-mail</span>
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="voce@gmail.com"
+                  autoComplete="email"
+                  className="input"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">Senha</span>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="mínimo 6 caracteres"
+                  autoComplete="new-password"
+                  className="input"
+                />
+              </label>
+
+              {CLUB_CODE !== '' && (
+                <label className="flex flex-col gap-1.5">
+                  <span className="label-text">Código da Panela</span>
+                  <input
+                    type="text"
+                    value={clubCode}
+                    onChange={(e) => setClubCode(e.target.value)}
+                    placeholder="Pergunta pro admin"
+                    className="input"
+                  />
+                </label>
+              )}
+
+              <div className="flex flex-col gap-gutter-sm pt-2">
+                <button type="submit" disabled={busy} className="w-full btn-primary !py-2.5 !text-label-lg">
+                  {busy ? 'Criando conta...' : 'Criar conta e entrar'}
+                  {!busy && <ArrowRight size={18} />}
+                </button>
+                <button type="button" onClick={handleVisitor} className="w-full btn-ghost justify-center">
+                  <Eye size={16} />
+                  Só dar uma olhada (modo visitante)
+                </button>
+              </div>
+            </form>
+          )}
         </main>
       </div>
 
@@ -119,7 +222,7 @@ export function Login() {
         <label className="inline-flex items-center gap-2 cursor-pointer select-none">
           <span className="font-label text-label-sm text-on-surface-muted">Turbo RGB (+15% FPS)</span>
           <input type="checkbox" className="sr-only peer" checked={turbo} onChange={toggleTurbo} />
-          <span className="w-8 h-4 rounded-full bg-surface-elevated border border-outline peer-checked:bg-primary-container peer-checked:border-primary relative transition-colors duration-state-change after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-2.5 after:h-2.5 after:rounded-full after:bg-on-surface-muted peer-checked:after:translate-x-4 peer-checked:after:bg-primary after:transition-transform after:duration-state-change" />
+          <span className="w-8 h-4 rounded-full bg-surface-elevated border border-outline peer-checked:bg-primary-container peer-checked:border-primary relative transition-colors duration-state-change after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-2.5 after:h-2.5 after:rounded-full after:bg-on-surface-muted peer-checked:after:translate-x-4 peer-checked:bg-primary after:transition-transform after:duration-state-change" />
         </label>
       </footer>
     </div>

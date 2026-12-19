@@ -13,6 +13,7 @@ import {
   Mic,
   Paperclip,
   Pause,
+  Pin,
   Play,
   Reply,
   Send,
@@ -28,12 +29,17 @@ import { Avatar } from '../components/ui/Avatar';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { dataService } from '../services/dataService';
+import { getSupabase } from '../lib/supabase';
 import { dayLabel, formatClock, formatDuration, formatFileSize, markChatSeen, sameDay } from '../utils/chat';
-import type { ChatMessage } from '../types';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { ChatMessage, ChatReaction } from '../types';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
 const ACCEPT_FILES = '.pdf,.zip,.rar,.7z,.txt,.json,.csv,.docx,.png,.jpg,.jpeg,.webp,.mp4';
+
+/** Reações rápidas exibidas na barra de emojis de cada mensagem. */
+const QUICK_REACTIONS = ['😂', '🔥', '💀', '👍'] as const;
 
 /** Comprime a imagem antes de subir (mesma estratégia do formulário de setup). */
 async function compressImage(file: File): Promise<File> {
@@ -82,7 +88,18 @@ function fileIconFor(name: string | null, mime: string | null): LucideIcon {
 
 export function Chat() {
   const { profile, isDemo } = useAuth();
-  const { chatMessages, chatLive, profileById, createChatMessage, deleteChatMessage } = useData();
+  const {
+    chatMessages,
+    chatReactions,
+    chatPinned,
+    chatLive,
+    profileById,
+    createChatMessage,
+    deleteChatMessage,
+    toggleChatReaction,
+    pinChatMessage,
+    createNotification,
+  } = useData();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -96,6 +113,7 @@ export function Chat() {
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [showNewMsg, setShowNewMsg] = useState(false);
+  const [typingIds, setTypingIds] = useState<string[]>([]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -108,15 +126,69 @@ export function Chat() {
   const cancelRef = useRef(false);
   const atBottomRef = useRef(true);
   const prevCountRef = useRef(0);
+  const typingChannelRef = useRef<RealtimeChannel | null>(null);
+  const lastTypingSentRef = useRef(0);
+  const typingTimeoutsRef = useRef<Map<string, number>>(new Map());
 
   const messages = chatMessages;
   const myId = profile?.id ?? null;
 
   const participants = useMemo(() => new Set(messages.map((m) => m.user_id)).size, [messages]);
 
+  /** Reações do chat agrupadas por mensagem e emoji. */
+  const reactionsByMessage = useMemo(() => {
+    const map = new Map<string, Map<string, ChatReaction[]>>();
+    for (const r of chatReactions) {
+      let byEmoji = map.get(r.message_id);
+      if (!byEmoji) {
+        byEmoji = new Map();
+        map.set(r.message_id, byEmoji);
+      }
+      const list = byEmoji.get(r.emoji);
+      if (list) list.push(r);
+      else byEmoji.set(r.emoji, [r]);
+    }
+    return map;
+  }, [chatReactions]);
+
+  /** Mensagem fixada atual (só quando ainda existe na conversa). */
+  const pinnedMessage = useMemo(
+    () => (chatPinned?.message_id ? messages.find((m) => m.id === chatPinned.message_id) ?? null : null),
+    [chatPinned, messages],
+  );
+
+  /** Texto do indicador "Fulano está digitando...". */
+  const typingLabel = useMemo(() => {
+    if (!myId || typingIds.length === 0) return null;
+    const names = typingIds.map((id) => profileById(id)?.nick ?? 'Alguém');
+    if (names.length === 1) return `${names[0]} está digitando…`;
+    return `${names[0]} e mais ${names.length - 1} estão digitando…`;
+  }, [myId, typingIds, profileById]);
+
+  /** Resumo de reações de uma mensagem (emoji, contagem e se o usuário logado reagiu). */
+  const reactionSummary = (messageId: string): { emoji: string; count: number; mine: boolean }[] => {
+    const byEmoji = reactionsByMessage.get(messageId);
+    if (!byEmoji) return [];
+    return Array.from(byEmoji.entries()).map(([emoji, list]) => ({
+      emoji,
+      count: list.length,
+      mine: Boolean(myId && list.some((r) => r.user_id === myId)),
+    }));
+  };
+
+  /** `true` quando o usuário logado já reagiu com este emoji nesta mensagem. */
+  const hasMyReaction = (messageId: string, emoji: string): boolean => {
+    const list = reactionsByMessage.get(messageId)?.get(emoji);
+    return Boolean(myId && list?.some((r) => r.user_id === myId));
+  };
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+  }, []);
+
+  const scrollToMessage = useCallback((id: string) => {
+    document.getElementById(`chat-msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
 
   const resizeTextarea = useCallback(() => {
@@ -158,6 +230,37 @@ export function Chat() {
     };
   }, []);
 
+  // Indicador "está digitando..." via Supabase Realtime Broadcast (não grava nada no banco).
+  useEffect(() => {
+    if (isDemo) return;
+    const sb = getSupabase();
+    const channel = sb.channel('righub-chat');
+    channel
+      .on('broadcast', { event: 'typing' }, (message) => {
+        const incoming = message.payload as { userId?: string; nick?: string } | null;
+        const userId = incoming?.userId;
+        if (!userId || userId === myId) return;
+        setTypingIds((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
+        const timeouts = typingTimeoutsRef.current;
+        const existing = timeouts.get(userId);
+        if (existing !== undefined) window.clearTimeout(existing);
+        const handle = window.setTimeout(() => {
+          timeouts.delete(userId);
+          setTypingIds((prev) => prev.filter((id) => id !== userId));
+        }, 3500);
+        timeouts.set(userId, handle);
+      })
+      .subscribe();
+    typingChannelRef.current = channel;
+    const timeouts = typingTimeoutsRef.current;
+    return () => {
+      typingChannelRef.current = null;
+      timeouts.forEach((handle) => window.clearTimeout(handle));
+      timeouts.clear();
+      void sb.removeChannel(channel);
+    };
+  }, [isDemo, myId]);
+
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
@@ -167,6 +270,21 @@ export function Chat() {
   };
 
   /* ----------------------------- Texto ----------------------------- */
+
+  /** Avisa a galera (broadcast) que o usuário está digitando, com throttle de ~2s. */
+  const notifyTyping = useCallback(() => {
+    if (isDemo || !profile) return;
+    const channel = typingChannelRef.current;
+    if (!channel) return;
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 2000) return;
+    lastTypingSentRef.current = now;
+    void channel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: profile.id, nick: profile.nick },
+    });
+  }, [isDemo, profile]);
 
   const handleSendText = async () => {
     const value = text.trim();
@@ -179,6 +297,19 @@ export function Chat() {
         content: value,
         reply_to_id: replyTo?.id ?? null,
       });
+      if (replyTo && replyTo.user_id !== profile.id) {
+        try {
+          await createNotification({
+            recipient_id: replyTo.user_id,
+            actor_id: profile.id,
+            type: 'reply',
+            title: `${profile.nick} respondeu tua mensagem no chat`,
+            link: '/chat',
+          });
+        } catch {
+          // A notificação nunca deve quebrar o envio da mensagem.
+        }
+      }
       setText('');
       setReplyTo(null);
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -367,6 +498,28 @@ export function Chat() {
     }
   };
 
+  /* ------------------------- Reações e fixar ------------------------- */
+
+  const handleReact = async (messageId: string, emoji: string) => {
+    if (!profile) return;
+    try {
+      await toggleChatReaction(messageId, profile.id, emoji);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui reagir.');
+    }
+  };
+
+  const handlePinToggle = async (m: ChatMessage) => {
+    if (!profile) return;
+    const isPinned = chatPinned?.message_id === m.id;
+    try {
+      await pinChatMessage(isPinned ? null : m.id, profile.id);
+      toast.info(isPinned ? 'Mensagem desafixada.' : 'Mensagem fixada no topo.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui fixar a mensagem.');
+    }
+  };
+
   /* ----------------------------- Render ----------------------------- */
 
   const rows = messages.map((m, i) => {
@@ -413,6 +566,38 @@ export function Chat() {
         </div>
       </header>
 
+      {pinnedMessage && (
+        <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-outline bg-surface-elevated/70 backdrop-blur-xl">
+          <Pin size={14} className="text-primary shrink-0" />
+          <div className="min-w-0 flex-1">
+            <span className="block font-label text-label-sm text-primary">
+              {profileById(pinnedMessage.user_id)?.nick ?? 'Alguém'}
+            </span>
+            <span className="block font-body text-body-sm text-on-surface-secondary truncate">
+              {previewText(pinnedMessage)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollToMessage(pinnedMessage.id)}
+            className="shrink-0 px-2 py-1 rounded-full border border-outline font-mono text-mono-sm text-on-surface-secondary hover:text-primary hover:border-primary transition-colors duration-state-change"
+            aria-label="Ir para a mensagem fixada"
+          >
+            ir
+          </button>
+          {profile && (
+            <button
+              type="button"
+              onClick={() => void handlePinToggle(pinnedMessage)}
+              className="p-1 rounded-full text-on-surface-muted hover:text-danger shrink-0"
+              aria-label="Desafixar mensagem"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -432,8 +617,10 @@ export function Chat() {
             const sender = profileById(m.user_id);
             const parent = m.reply_to_id ? messages.find((x) => x.id === m.reply_to_id) ?? null : null;
             const parentAuthor = parent ? profileById(parent.user_id) : null;
+            const summary = reactionSummary(m.id);
+            const isPinned = chatPinned?.message_id === m.id;
             return (
-              <div key={m.id}>
+              <div key={m.id} id={`chat-msg-${m.id}`}>
                 {newDay && (
                   <div className="flex justify-center my-3">
                     <span className="px-3 py-1 rounded-full bg-surface-elevated border border-outline font-mono text-mono-sm text-on-surface-secondary">
@@ -507,9 +694,59 @@ export function Chat() {
                         <span className="font-mono text-[10px] text-on-surface-muted">{formatClock(m.created_at)}</span>
                       </div>
                     </div>
+
+                    {summary.length > 0 && (
+                      <div className={`flex flex-wrap gap-1 mt-1 ${mine ? 'justify-end' : 'justify-start'}`}>
+                        {summary.map(({ emoji, count, mine: reacted }) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => {
+                              if (profile) void handleReact(m.id, emoji);
+                            }}
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border font-mono text-[10px] transition-colors duration-state-change ${
+                              reacted
+                                ? 'border-primary text-primary bg-primary/10'
+                                : 'border-outline text-on-surface-secondary bg-surface-elevated'
+                            }`}
+                            aria-label={`Reação ${emoji}`}
+                          >
+                            <span>{emoji}</span>
+                            <span className="tabular-nums">{count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-0.5 self-center opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-state-change">
+                    {profile && (
+                      <>
+                        {QUICK_REACTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => void handleReact(m.id, emoji)}
+                            className={`px-1 py-0.5 rounded-full leading-none transition-colors duration-state-change ${
+                              hasMyReaction(m.id, emoji) ? 'bg-primary/15 ring-1 ring-primary' : 'hover:bg-surface-elevated'
+                            }`}
+                            aria-label={`Reagir com ${emoji}`}
+                          >
+                            <span className="text-[13px]">{emoji}</span>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => void handlePinToggle(m)}
+                          className={`p-1 rounded-full ${
+                            isPinned ? 'text-primary' : 'text-on-surface-muted hover:text-primary'
+                          }`}
+                          aria-label={isPinned ? 'Desafixar' : 'Fixar'}
+                        >
+                          <Pin size={15} />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -555,6 +792,16 @@ export function Chat() {
       )}
 
       <div className="shrink-0 border-t border-outline bg-surface-card/80 backdrop-blur-xl px-3 sm:px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {typingLabel && (
+          <p className="mb-2 flex items-center gap-1.5 font-body text-body-sm text-on-surface-muted">
+            <span className="flex gap-0.5">
+              <span className="w-1 h-1 rounded-full bg-on-surface-muted animate-bounce" />
+              <span className="w-1 h-1 rounded-full bg-on-surface-muted animate-bounce [animation-delay:150ms]" />
+              <span className="w-1 h-1 rounded-full bg-on-surface-muted animate-bounce [animation-delay:300ms]" />
+            </span>
+            {typingLabel}
+          </p>
+        )}
         {profile ? (
           recording ? (
             <div className="flex items-center gap-3">
@@ -652,6 +899,7 @@ export function Chat() {
                   onChange={(e) => {
                     setText(e.target.value);
                     resizeTextarea();
+                    notifyTyping();
                   }}
                   onKeyDown={onKeyDown}
                   placeholder="Manda a real pra tropa..."

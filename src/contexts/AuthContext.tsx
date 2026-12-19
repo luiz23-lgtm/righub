@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dataService, isDemo } from '../services/dataService';
-import type { ArchetypeId, Profile } from '../types';
+import type { ArchetypeId, GameIds, Profile } from '../types';
 
 export const VISITING_KEY = 'righub:visiting';
 
@@ -12,13 +12,16 @@ interface AuthContextValue {
   /** `true` quando o usuário optou por explorar sem login. */
   visiting: boolean;
   enterVisitor: () => void;
-  signIn: (nick: string, password: string, useClubPassword: boolean) => Promise<Profile>;
+  signIn: (email: string, password: string) => Promise<Profile>;
+  signUp: (nick: string, email: string, password: string, clubCode: string) => Promise<Profile>;
   signOut: () => Promise<void>;
   switchDemoUser: (profileId: string) => Promise<void>;
   resetDemo: () => Promise<void>;
   setStatusTag: (status: string | null) => Promise<void>;
   setArchetype: (archetype: ArchetypeId) => Promise<void>;
   setAvatar: (avatarUrl: string | null) => Promise<void>;
+  updateNick: (nick: string) => Promise<void>;
+  setGameIds: (gameIds: GameIds | null) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -51,8 +54,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (nick: string, password: string, useClubPassword: boolean) => {
-    const p = await dataService.auth.signIn(nick, password, useClubPassword);
+  const signIn = useCallback(async (email: string, password: string) => {
+    const p = await dataService.auth.signIn(email, password);
+    setProfile(p);
+    setVisiting(false);
+    try {
+      localStorage.removeItem(VISITING_KEY);
+    } catch {
+      // ignora
+    }
+    return p;
+  }, []);
+
+  const signUp = useCallback(async (nick: string, email: string, password: string, clubCode: string) => {
+    const p = await dataService.auth.signUp(nick, email, password, clubCode);
     setProfile(p);
     setVisiting(false);
     try {
@@ -122,6 +137,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [profile],
   );
 
+  const updateNick = useCallback(
+    async (nick: string) => {
+      if (!profile) return;
+      await dataService.updateProfileNick(profile.id, nick);
+      setProfile((prev) => (prev ? { ...prev, nick: nick.trim() } : prev));
+    },
+    [profile],
+  );
+
+  const setGameIds = useCallback(
+    async (gameIds: GameIds | null) => {
+      if (!profile) return;
+      await dataService.updateProfileGameIds(profile.id, gameIds);
+      setProfile((prev) => (prev ? { ...prev, game_ids: gameIds } : prev));
+    },
+    [profile],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       profile,
@@ -131,14 +164,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       visiting,
       enterVisitor,
       signIn,
+      signUp,
       signOut,
       switchDemoUser,
       resetDemo,
       setStatusTag,
       setArchetype,
       setAvatar,
+      updateNick,
+      setGameIds,
     }),
-    [profile, loading, visiting, enterVisitor, signIn, signOut, switchDemoUser, resetDemo, setStatusTag, setArchetype, setAvatar],
+    [profile, loading, visiting, enterVisitor, signIn, signUp, signOut, switchDemoUser, resetDemo, setStatusTag, setArchetype, setAvatar, updateNick, setGameIds],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -10,22 +10,34 @@ import {
 import { dataService, isDemo } from '../services/dataService';
 import { fetchNews } from '../services/newsService';
 import { getSupabase } from '../lib/supabase';
+import { useAuth } from './AuthContext';
 import type {
   Activity,
+  AppNotification,
   BoardInteraction,
   BoardPost,
+  CallRsvp,
+  CallRsvpStatus,
+  CallSession,
   ChatMessage,
   ChatMessageInput,
+  ChatPinned,
+  ChatReaction,
   Game,
   GameInput,
   GameInterest,
   MonthlyVote,
   NewsItem,
+  Notice,
+  NoticeAck,
+  NoticeInput,
+  NotificationInput,
   PriceLog,
   Profile,
   Reaction,
   ReactionTargetType,
   Setup,
+  SetupComment,
   Upgrade,
   WishlistItem,
 } from '../types';
@@ -46,12 +58,24 @@ interface DataContextValue {
   gameInterests: GameInterest[];
   news: NewsItem[];
   chatMessages: ChatMessage[];
+  chatReactions: ChatReaction[];
+  chatPinned: ChatPinned | null;
+  notices: Notice[];
+  noticeAcks: NoticeAck[];
+  callSessions: CallSession[];
+  callRsvps: CallRsvp[];
+  setupComments: SetupComment[];
+  notifications: AppNotification[];
   /** `true` quando o Supabase Realtime do chat está conectado. */
   chatLive: boolean;
 
   refresh: () => Promise<void>;
   refreshNews: () => Promise<void>;
   refreshChat: () => Promise<void>;
+  refreshNotices: () => Promise<void>;
+  refreshCalls: () => Promise<void>;
+  refreshComments: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
 
   profileById: (id: string) => Profile | null;
   setupById: (id: string) => Setup | null;
@@ -82,11 +106,32 @@ interface DataContextValue {
 
   createChatMessage: (input: ChatMessageInput) => Promise<ChatMessage>;
   deleteChatMessage: (id: string, mediaUrl: string | null) => Promise<void>;
+  toggleChatReaction: (messageId: string, userId: string, emoji: string) => Promise<void>;
+  pinChatMessage: (messageId: string | null, pinnedBy: string) => Promise<void>;
+
+  createNotice: (input: NoticeInput) => Promise<Notice>;
+  deleteNotice: (id: string) => Promise<void>;
+  toggleNoticeAck: (noticeId: string, userId: string) => Promise<void>;
+
+  createCallSession: (input: Omit<CallSession, 'id' | 'created_at' | 'is_active'>) => Promise<CallSession>;
+  closeCallSession: (id: string) => Promise<void>;
+  deleteCallSession: (id: string) => Promise<void>;
+  setCallRsvp: (sessionId: string, userId: string, status: CallRsvpStatus) => Promise<void>;
+
+  createSetupComment: (input: Omit<SetupComment, 'id' | 'created_at'>) => Promise<SetupComment>;
+  deleteSetupComment: (id: string) => Promise<void>;
+
+  createNotification: (input: NotificationInput) => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
 
 export function DataProvider({ children }: { children: ReactNode }) {
+  const { profile } = useAuth();
+  const myId = profile?.id ?? null;
+
   const [loading, setLoading] = useState(true);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [setups, setSetups] = useState<Setup[]>([]);
@@ -102,6 +147,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [gameInterests, setGameInterests] = useState<GameInterest[]>([]);
   const [news, setNews] = useState<NewsItem[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatReactions, setChatReactions] = useState<ChatReaction[]>([]);
+  const [chatPinned, setChatPinned] = useState<ChatPinned | null>(null);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [noticeAcks, setNoticeAcks] = useState<NoticeAck[]>([]);
+  const [callSessions, setCallSessions] = useState<CallSession[]>([]);
+  const [callRsvps, setCallRsvps] = useState<CallRsvp[]>([]);
+  const [setupComments, setSetupComments] = useState<SetupComment[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [chatLive, setChatLive] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -120,6 +173,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       interests,
       newsItems,
       chat,
+      cReacts,
+      cPinned,
+      ntc,
+      nAcks,
+      calls,
+      rsvps,
+      comments,
     ] = await Promise.all([
       dataService.listProfiles(),
       dataService.listSetups(),
@@ -135,6 +195,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       dataService.listGameInterests(),
       fetchNews().catch(() => [] as NewsItem[]),
       dataService.listChatMessages().catch(() => [] as ChatMessage[]),
+      dataService.listChatReactions().catch(() => [] as ChatReaction[]),
+      dataService.getPinnedChat().catch(() => null),
+      dataService.listNotices().catch(() => [] as Notice[]),
+      dataService.listNoticeAcks().catch(() => [] as NoticeAck[]),
+      dataService.listCallSessions().catch(() => [] as CallSession[]),
+      dataService.listCallRsvps().catch(() => [] as CallRsvp[]),
+      dataService.listSetupComments().catch(() => [] as SetupComment[]),
     ]);
     setProfiles(prof);
     setSetups(set);
@@ -150,6 +217,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setGameInterests(interests);
     setNews(newsItems);
     setChatMessages(chat);
+    setChatReactions(cReacts);
+    setChatPinned(cPinned);
+    setNotices(ntc);
+    setNoticeAcks(nAcks);
+    setCallSessions(calls);
+    setCallRsvps(rsvps);
+    setSetupComments(comments);
   }, []);
 
   /** Recarrega somente as notícias (botão discreto do Radar). */
@@ -161,14 +235,61 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  /** Recarrega somente as mensagens do chat (Realtime e mutações). */
+  /** Recarrega mensagens, reações e mensagem fixada do chat. */
   const refreshChat = useCallback(async () => {
     try {
-      setChatMessages(await dataService.listChatMessages());
+      const [msgs, reacts, pinned] = await Promise.all([
+        dataService.listChatMessages(),
+        dataService.listChatReactions(),
+        dataService.getPinnedChat(),
+      ]);
+      setChatMessages(msgs);
+      setChatReactions(reacts);
+      setChatPinned(pinned);
     } catch {
       // mantém o que já está na tela.
     }
   }, []);
+
+  const refreshNotices = useCallback(async () => {
+    try {
+      const [ntc, acks] = await Promise.all([dataService.listNotices(), dataService.listNoticeAcks()]);
+      setNotices(ntc);
+      setNoticeAcks(acks);
+    } catch {
+      // mantém.
+    }
+  }, []);
+
+  const refreshCalls = useCallback(async () => {
+    try {
+      const [calls, rsvps] = await Promise.all([dataService.listCallSessions(), dataService.listCallRsvps()]);
+      setCallSessions(calls);
+      setCallRsvps(rsvps);
+    } catch {
+      // mantém.
+    }
+  }, []);
+
+  const refreshComments = useCallback(async () => {
+    try {
+      setSetupComments(await dataService.listSetupComments());
+    } catch {
+      // mantém.
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!myId) {
+      setNotifications([]);
+      return;
+    }
+    try {
+      setNotifications(await dataService.listNotifications(myId));
+    } catch {
+      // mantém.
+    }
+  }, [myId]);
 
   useEffect(() => {
     let mounted = true;
@@ -186,15 +307,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  /** Supabase Realtime: mantém o chat atualizado em tempo real (só em produção). */
+  /** Carrega as notificações do usuário logado (muda quando troca de conta). */
+  useEffect(() => {
+    void refreshNotifications();
+  }, [refreshNotifications]);
+
+  /** Supabase Realtime: mantém chats, avisos, calls e comentários ao vivo. */
   useEffect(() => {
     if (isDemo) return;
     const sb = getSupabase();
     const channel = sb
-      .channel('righub-chat')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, () => {
-        void refreshChat();
-      })
+      .channel('righub-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, () => void refreshChat())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reactions' }, () => void refreshChat())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_pinned' }, () => void refreshChat())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, () => void refreshNotices())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notice_acks' }, () => void refreshNotices())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'call_sessions' }, () => void refreshCalls())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'call_rsvps' }, () => void refreshCalls())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'setup_comments' }, () => void refreshComments())
       .subscribe((status) => {
         setChatLive(status === 'SUBSCRIBED');
       });
@@ -202,7 +333,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setChatLive(false);
       void sb.removeChannel(channel);
     };
-  }, [refreshChat]);
+  }, [refreshChat, refreshNotices, refreshCalls, refreshComments]);
+
+  /** Realtime das notificações, filtrado pelo destinatário logado. */
+  useEffect(() => {
+    if (isDemo || !myId) return;
+    const sb = getSupabase();
+    const channel = sb
+      .channel(`righub-notifs-${myId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${myId}` },
+        () => void refreshNotifications(),
+      )
+      .subscribe();
+    return () => {
+      void sb.removeChannel(channel);
+    };
+  }, [myId, refreshNotifications]);
 
   const profileById = useCallback((id: string) => profiles.find((p) => p.id === id) ?? null, [profiles]);
   const setupById = useCallback((id: string) => setups.find((s) => s.id === id) ?? null, [setups]);
@@ -228,10 +376,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
       gameInterests,
       news,
       chatMessages,
+      chatReactions,
+      chatPinned,
+      notices,
+      noticeAcks,
+      callSessions,
+      callRsvps,
+      setupComments,
+      notifications,
       chatLive,
       refresh,
       refreshNews,
       refreshChat,
+      refreshNotices,
+      refreshCalls,
+      refreshComments,
+      refreshNotifications,
       profileById,
       setupById,
       upgradesFor,
@@ -334,6 +494,75 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await dataService.deleteChatMessage(id, mediaUrl);
         await refreshChat();
       },
+      async toggleChatReaction(messageId, userId, emoji) {
+        const existing = chatReactions.find(
+          (r) => r.message_id === messageId && r.user_id === userId && r.emoji === emoji,
+        );
+        await dataService.toggleChatReaction(messageId, userId, emoji, existing?.id ?? null);
+        await refreshChat();
+      },
+      async pinChatMessage(messageId, pinnedBy) {
+        await dataService.setPinnedChat(messageId, pinnedBy);
+        await refreshChat();
+      },
+
+      async createNotice(input) {
+        const created = await dataService.createNotice(input);
+        await refreshNotices();
+        return created;
+      },
+      async deleteNotice(id) {
+        await dataService.deleteNotice(id);
+        await refreshNotices();
+      },
+      async toggleNoticeAck(noticeId, userId) {
+        const existing = noticeAcks.find((a) => a.notice_id === noticeId && a.user_id === userId);
+        await dataService.toggleNoticeAck(noticeId, userId, existing?.id ?? null);
+        await refreshNotices();
+      },
+
+      async createCallSession(input) {
+        const created = await dataService.createCallSession(input);
+        await refreshCalls();
+        return created;
+      },
+      async closeCallSession(id) {
+        await dataService.closeCallSession(id);
+        await refreshCalls();
+      },
+      async deleteCallSession(id) {
+        await dataService.deleteCallSession(id);
+        await refreshCalls();
+      },
+      async setCallRsvp(sessionId, userId, status) {
+        const existing = callRsvps.find((r) => r.session_id === sessionId && r.user_id === userId);
+        await dataService.setCallRsvp(sessionId, userId, status, existing?.id ?? null);
+        await refreshCalls();
+      },
+
+      async createSetupComment(input) {
+        const created = await dataService.createSetupComment(input);
+        await refreshComments();
+        return created;
+      },
+      async deleteSetupComment(id) {
+        await dataService.deleteSetupComment(id);
+        await refreshComments();
+      },
+
+      async createNotification(input) {
+        await dataService.createNotification(input);
+        await refreshNotifications();
+      },
+      async markNotificationRead(id) {
+        await dataService.markNotificationRead(id);
+        await refreshNotifications();
+      },
+      async markAllNotificationsRead() {
+        if (!myId) return;
+        await dataService.markAllNotificationsRead(myId);
+        await refreshNotifications();
+      },
     }),
     [
       loading,
@@ -351,10 +580,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
       gameInterests,
       news,
       chatMessages,
+      chatReactions,
+      chatPinned,
+      notices,
+      noticeAcks,
+      callSessions,
+      callRsvps,
+      setupComments,
+      notifications,
       chatLive,
+      myId,
       refresh,
       refreshNews,
       refreshChat,
+      refreshNotices,
+      refreshCalls,
+      refreshComments,
+      refreshNotifications,
       profileById,
       setupById,
       upgradesFor,

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Flame, Gamepad2, ImagePlus, LogOut, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
+import { Flame, Gamepad2, ImagePlus, LogOut, Pencil, RefreshCw, RotateCcw, Sparkles, UserCog } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -8,9 +8,13 @@ import { useTheme } from '../contexts/ThemeContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/ui/Avatar';
 import { Modal } from '../components/ui/Modal';
+import { GameIdsEditor } from '../components/GameIds';
+import { XpBar } from '../components/Xp';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { dataService } from '../services/dataService';
 import { ARCHETYPE_EMOJI, ARCHETYPE_LABELS, QUIZ_QUESTIONS, archetypeFromAnswers } from '../data/quizQuestions';
 import { formatDate } from '../utils/formatters';
+import { xpForUser } from '../utils/xp';
 import type { ArchetypeId } from '../types';
 
 const STATUS_OPTIONS = [
@@ -33,14 +37,17 @@ async function compressAvatar(file: File): Promise<File> {
 }
 
 export function Perfil() {
-  const { profile, isDemo, signOut, switchDemoUser, resetDemo, setStatusTag, setArchetype, setAvatar } = useAuth();
-  const { profiles, setups, wishlist, games, refresh } = useData();
+  const { profile, isDemo, signOut, switchDemoUser, resetDemo, setStatusTag, setArchetype, setAvatar, updateNick } = useAuth();
+  const { profiles, setups, wishlist, games, upgrades, priceLogs, posts, setupComments, refresh } = useData();
   const { turbo, toggleTurbo } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [quizOpen, setQuizOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [editingNick, setEditingNick] = useState(false);
+  const [nickDraft, setNickDraft] = useState('');
+  const [savingNick, setSavingNick] = useState(false);
 
   if (!profile) {
     return (
@@ -59,6 +66,30 @@ export function Perfil() {
   const mySetup = setups.find((s) => s.user_id === profile.id) ?? null;
   const myWishlist = mySetup ? wishlist.filter((w) => w.setup_id === mySetup.id) : [];
   const myGames = games.filter((g) => g.user_id === profile.id);
+  const xp = xpForUser(profile.id, { setups, upgrades, games, priceLogs, posts, comments: setupComments });
+
+  const startNickEdit = () => {
+    setNickDraft(profile.nick);
+    setEditingNick(true);
+  };
+
+  const handleSaveNick = async () => {
+    const value = nickDraft.trim();
+    if (!value) {
+      toast.error('O nick não pode ficar vazio.');
+      return;
+    }
+    setSavingNick(true);
+    try {
+      await updateNick(value);
+      toast.success('Nick atualizado!');
+      setEditingNick(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não consegui atualizar o nick.');
+    } finally {
+      setSavingNick(false);
+    }
+  };
 
   const handleAvatar = async (file: File) => {
     setUploading(true);
@@ -92,10 +123,13 @@ export function Perfil() {
         title="Meu PC"
         subtitle={isDemo ? 'Modo Demo ativo (dados no navegador)' : 'Conectado ao Supabase'}
         actions={
-          <button type="button" onClick={handleSignOut} className="btn-secondary">
-            <LogOut size={16} />
-            <span className="hidden sm:inline">Sair</span>
-          </button>
+          <>
+            <InstallAppButton />
+            <button type="button" onClick={handleSignOut} className="btn-secondary">
+              <LogOut size={16} />
+              <span className="hidden sm:inline">Sair</span>
+            </button>
+          </>
         }
       />
 
@@ -121,7 +155,41 @@ export function Perfil() {
 
         <div className="flex-1 flex flex-col gap-gutter-md w-full">
           <div className="flex flex-col gap-1">
-            <h2 className="font-headline text-headline-md text-on-surface">{profile.nick}</h2>
+            {editingNick ? (
+              <div className="flex flex-col gap-2 max-w-sm">
+                <input
+                  className="input"
+                  value={nickDraft}
+                  onChange={(e) => setNickDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleSaveNick();
+                    if (e.key === 'Escape') setEditingNick(false);
+                  }}
+                  autoFocus
+                />
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleSaveNick} disabled={savingNick} className="btn-primary">
+                    Salvar
+                  </button>
+                  <button type="button" onClick={() => setEditingNick(false)} className="btn-secondary">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <h2 className="font-headline text-headline-md text-on-surface">{profile.nick}</h2>
+                <button
+                  type="button"
+                  onClick={startNickEdit}
+                  aria-label="Editar nick"
+                  title="Trocar meu nick"
+                  className="text-on-surface-muted hover:text-primary transition-colors duration-state-change"
+                >
+                  <Pencil size={15} />
+                </button>
+              </div>
+            )}
             <p className="font-body text-body-sm text-on-surface-muted">Na panela desde {formatDate(profile.created_at)}</p>
           </div>
 
@@ -172,6 +240,14 @@ export function Perfil() {
               <span className={`absolute top-0.5 w-4.5 h-4.5 rounded-full transition-transform duration-state-change ${turbo ? 'translate-x-5 bg-primary' : 'translate-x-0.5 bg-on-surface-muted'}`} style={{ width: 18, height: 18 }} />
             </button>
           </label>
+
+          <div className="border-t border-outline pt-gutter-md">
+            <XpBar result={xp} />
+          </div>
+
+          <div className="border-t border-outline pt-gutter-md">
+            <GameIdsEditor ids={profile.game_ids} />
+          </div>
         </div>
       </section>
 

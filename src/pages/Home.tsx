@@ -8,6 +8,8 @@ import { CardSkeletonGrid, Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { NewsImage } from '../components/ui/NewsImage';
 import { Reactions } from '../components/Reactions';
+import { CallCard } from '../components/CallCard';
+import { AvisosBanner } from '../components/AvisosBanner';
 import { buildRankedSetups, patenteClasses } from '../utils/ranking';
 import { timeAgo } from '../utils/formatters';
 import { sortearPergunta } from '../data/roletaQuestions';
@@ -61,6 +63,8 @@ export function Home() {
 
   return (
     <>
+      <AvisosBanner />
+
       <section aria-label="Resumo do clube" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
         <MetricCard value={setups.length} label="PCs cadastrados" icon={<Cpu size={20} />} accent="text-primary" />
         <MetricCard value={upgrades.length} label="Upgrades registrados" icon={<MemoryStick size={20} />} accent="text-secondary" />
@@ -120,6 +124,8 @@ export function Home() {
         </section>
 
         <aside className="lg:col-span-4 flex flex-col gap-gutter-md">
+          <CallCard />
+
           {featured ? (
             <article className="glass rounded-lg overflow-hidden flex flex-col turbo-rgb">
               <div className="relative aspect-video w-full bg-surface-elevated border-b border-outline flex items-center justify-center text-on-surface-muted">
