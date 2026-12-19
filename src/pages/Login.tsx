@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, KeyRound, LogIn, Sparkles } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ArrowRight, Download, Eye, EyeOff, KeyRound, LogIn, Sparkles } from 'lucide-react';
 import { Brand } from '../components/layout/Brand';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { CLUB_CODE, CLUB_PASSWORD } from '../config/app';
+import { CLUB_PASSWORD } from '../config/app';
 
 type Tab = 'signin' | 'signup';
 
@@ -27,6 +27,8 @@ export function Login() {
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [clubCode, setClubCode] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showClubCode, setShowClubCode] = useState(false);
 
   if (profile || visiting) {
     return <Navigate to="/" replace />;
@@ -179,28 +181,48 @@ export function Login() {
 
               <label className="flex flex-col gap-1.5">
                 <span className="label-text">Senha</span>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="mínimo 6 caracteres"
-                  autoComplete="new-password"
-                  className="input"
-                />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="mínimo 6 caracteres"
+                    autoComplete="new-password"
+                    className="input pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    aria-label={showNewPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 btn-ghost !p-1.5 rounded-sm"
+                  >
+                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </label>
 
-              {CLUB_CODE !== '' && (
-                <label className="flex flex-col gap-1.5">
-                  <span className="label-text">Código da Panela</span>
+              <label className="flex flex-col gap-1.5">
+                <span className="label-text">Senha da panela</span>
+                <div className="relative">
                   <input
-                    type="text"
+                    type={showClubCode ? 'text' : 'password'}
                     value={clubCode}
                     onChange={(e) => setClubCode(e.target.value)}
-                    placeholder="Pergunta pro admin"
-                    className="input"
+                    placeholder="••••••••"
+                    autoComplete="off"
+                    className="input pr-11"
                   />
-                </label>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => setShowClubCode((v) => !v)}
+                    aria-label={showClubCode ? 'Ocultar senha da panela' : 'Mostrar senha da panela'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 btn-ghost !p-1.5 rounded-sm"
+                  >
+                    {showClubCode ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                <span className="font-mono text-mono-sm text-on-surface-muted">Peça a senha da panela pro grupo</span>
+              </label>
 
               <div className="flex flex-col gap-gutter-sm pt-2">
                 <button type="submit" disabled={busy} className="w-full btn-primary !py-2.5 !text-label-lg">
@@ -217,8 +239,14 @@ export function Login() {
         </main>
       </div>
 
-      <footer className="max-w-7xl w-full mx-auto flex items-center justify-between pt-gutter-lg text-on-surface-muted">
-        <span className="font-mono text-mono-sm">RigHub • Clube privado da panela</span>
+      <footer className="max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-lg text-on-surface-muted">
+        <Link
+          to="/baixar"
+          className="font-label text-label-sm text-primary hover:underline inline-flex items-center gap-1.5"
+        >
+          <Download size={14} />
+          Baixar o app (celular e PC)
+        </Link>
         <label className="inline-flex items-center gap-2 cursor-pointer select-none">
           <span className="font-label text-label-sm text-on-surface-muted">Turbo RGB (+15% FPS)</span>
           <input type="checkbox" className="sr-only peer" checked={turbo} onChange={toggleTurbo} />
